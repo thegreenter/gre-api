@@ -1,6 +1,6 @@
 {
     "name": "greenter/gre-api",
-    "description": "API para nueva plataforma de guia de remision - SUNAT.",
+    "description": "Cliente PHP para la nueva plataforma de Guias de Remision Electronica (GRE) de SUNAT.",
     "keywords": [
         "sunat",
         "guia-remision",
@@ -24,13 +24,28 @@
         "guzzlehttp/psr7": "^1.7 || ^2.0"
     },
     "require-dev": {
-        "phpunit/phpunit": "^8.0 || ^9.0",
-        "phpstan/phpstan": "^0.12.51"
+        "phpstan/phpstan": "^2.1",
+        "phpunit/phpunit": "^9.6"
     },
     "autoload": {
-        "psr-4": { "Greenter\\Sunat\\GRE\\" : "src/" }
+        "psr-4": {
+            "Greenter\\Sunat\\GRE\\": "src/"
+        }
     },
     "autoload-dev": {
-        "psr-4": { "Greenter\\Sunat\\GRE\\Test\\" : "test/" }
+        "psr-4": {
+            "Greenter\\Sunat\\GRE\\Test\\": "test/"
+        }
+    },
+    "support": {
+        "issues": "https://github.com/thegreenter/gre-api/issues",
+        "source": "https://github.com/thegreenter/gre-api"
+    },
+    "scripts": {
+        "test": "phpunit",
+        "analyse": "phpstan analyse --memory-limit=1G"
+    },
+    "config": {
+        "sort-packages": true
     }
 }
