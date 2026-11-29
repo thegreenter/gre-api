@@ -396,8 +396,7 @@ class ObjectSerializer
      *
      * @param mixed    $data          object or primitive to be deserialized
      * @param string   $class         class name is passed as a string
-     * @param string[] $httpHeaders   HTTP headers
-     * @param string   $discriminator discriminator if polymorphism is used
+     * @param string[][] $httpHeaders HTTP headers
      *
      * @return object|array|null a single or an array of $class instances
      */
@@ -475,7 +474,7 @@ class ObjectSerializer
             if (
                 is_array($httpHeaders)
                 && array_key_exists('Content-Disposition', $httpHeaders) 
-                && preg_match('/inline; filename=[\'"]?([^\'"\s]+)[\'"]?$/i', $httpHeaders['Content-Disposition'], $match)
+                && preg_match('/inline; filename=[\'"]?([^\'"\s]+)[\'"]?$/i', implode(', ', $httpHeaders['Content-Disposition']), $match)
             ) {
                 $filename = Configuration::getDefaultConfiguration()->getTempFolderPath() . DIRECTORY_SEPARATOR . self::sanitizeFilename($match[1]);
             } else {

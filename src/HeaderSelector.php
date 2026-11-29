@@ -241,6 +241,6 @@ class HeaderSelector
             return $currentWeight - 1;
         }
 
-        return $currentWeight - 10 ** floor( log10($currentWeight - 1) );
+        return $currentWeight - (int) (10 ** floor(log10($currentWeight - 1)));
     }
 }

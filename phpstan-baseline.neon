@@ -1,0 +1,77 @@
+parameters:
+	ignoreErrors:
+		-
+			message: "#^Call to function is_array\\(\\) with string will always evaluate to false\\.$#"
+			count: 8
+			path: src/Api/AuthApi.php
+
+		-
+			message: "#^Comparison operation \"\\>\" between 6 and 0 is always true\\.$#"
+			count: 1
+			path: src/Api/AuthApi.php
+
+		-
+			message: "#^If condition is always false\\.$#"
+			count: 1
+			path: src/Api/AuthApi.php
+
+		-
+			message: "#^Result of && is always false\\.$#"
+			count: 7
+			path: src/Api/AuthApi.php
+
+		-
+			message: "#^Result of \\|\\| is always false\\.$#"
+			count: 7
+			path: src/Api/AuthApi.php
+
+		-
+			message: "#^Strict comparison using \\=\\=\\= between '\\\\\\\\Greenter\\\\\\\\Sunat\\\\\\\\GRE…' and '\\\\\\\\SplFileObject' will always evaluate to false\\.$#"
+			count: 3
+			path: src/Api/AuthApi.php
+
+		-
+			message: "#^Strict comparison using \\=\\=\\= between string and null will always evaluate to false\\.$#"
+			count: 7
+			path: src/Api/AuthApi.php
+
+		-
+			message: "#^Call to function is_array\\(\\) with string will always evaluate to false\\.$#"
+			count: 2
+			path: src/Api/CpeApi.php
+
+		-
+			message: "#^Comparison operation \"\\>\" between 0 and 0 is always false\\.$#"
+			count: 2
+			path: src/Api/CpeApi.php
+
+		-
+			message: "#^Else branch is unreachable because ternary operator condition is always true\\.$#"
+			count: 2
+			path: src/Api/CpeApi.php
+
+		-
+			message: "#^If condition is always false\\.$#"
+			count: 2
+			path: src/Api/CpeApi.php
+
+		-
+			message: "#^Result of && is always false\\.$#"
+			count: 2
+			path: src/Api/CpeApi.php
+
+		-
+			message: "#^Result of \\|\\| is always false\\.$#"
+			count: 2
+			path: src/Api/CpeApi.php
+
+		-
+			message: "#^Strict comparison using \\=\\=\\= between '\\\\\\\\Greenter\\\\\\\\Sunat\\\\\\\\GRE…' and '\\\\\\\\SplFileObject' will always evaluate to false\\.$#"
+			count: 6
+			path: src/Api/CpeApi.php
+
+		-
+			message: "#^Strict comparison using \\=\\=\\= between string and null will always evaluate to false\\.$#"
+			count: 2
+			path: src/Api/CpeApi.php
+

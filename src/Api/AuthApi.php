@@ -135,7 +135,6 @@ class AuthApi implements AuthApiInterface
      * @param  string $client_secret client_secret generado en menú sol (required)
      * @param  string $username &lt;Numero de RUC&gt; + &lt;Usuario SOL&gt; (required)
      * @param  string $password Contrasena SOL (required)
-     * @param  string $contentType The value for the Content-Type header. Check self::contentTypes['getToken'] to see the possible values for this operation
      *
      * @throws \Greenter\Sunat\GRE\ApiException on non-2xx response
      * @throws \InvalidArgumentException
