@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Greenter\Sunat\GRE\Test\Api;
 
 use Greenter\Sunat\GRE\Api\CpeApi;
@@ -9,8 +11,10 @@ use Greenter\Sunat\GRE\Model\CpeDocument;
 use Greenter\Sunat\GRE\Model\CpeDocumentArchivo;
 use Greenter\Sunat\GRE\Model\CpeErrorValidation;
 use Greenter\Sunat\GRE\Model\CpeError;
+use Greenter\Sunat\GRE\Model\StatusResponse;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Psr7\Request;
+use GuzzleHttp\Psr7\Response;
 
 class CpeApiTest extends ApiTestCase
 {
@@ -30,7 +34,7 @@ class CpeApiTest extends ApiTestCase
                 ->setHashZip('abc123'));
     }
 
-    public function testEnviarCpe()
+    public function testEnviarCpe(): void
     {
         $client = $this->createClient([
             $this->jsonResponse(200, ['numTicket' => 'ticket-1', 'fecRecepcion' => '2026-01-15T10:20:30Z']),
@@ -58,7 +62,7 @@ class CpeApiTest extends ApiTestCase
         ], json_decode((string) $request->getBody(), true));
     }
 
-    public function testEnviarCpeUsesCpeHostByDefault()
+    public function testEnviarCpeUsesCpeHostByDefault(): void
     {
         $client = $this->createClient([
             $this->jsonResponse(200, ['numTicket' => 'ticket-1']),
@@ -70,7 +74,7 @@ class CpeApiTest extends ApiTestCase
         $this->assertSame('api-cpe.sunat.gob.pe', $this->lastRequest()->getUri()->getHost());
     }
 
-    public function testEnviarCpeDeserializesValidationErrors()
+    public function testEnviarCpeDeserializesValidationErrors(): void
     {
         $client = $this->createClient([
             $this->jsonResponse(422, [
@@ -90,11 +94,13 @@ class CpeApiTest extends ApiTestCase
             $error = $e->getResponseObject();
             $this->assertInstanceOf(CpeErrorValidation::class, $error);
             $this->assertSame('Unprocessable Entity', $error->getMsg());
-            $this->assertSame('Archivo invalido', $error->getErrors()[0]->getMsg());
+            $errors = $error->getErrors() ?? [];
+            $this->assertCount(1, $errors);
+            $this->assertSame('Archivo invalido', $errors[0]->getMsg());
         }
     }
 
-    public function testConsultarEnvio()
+    public function testConsultarEnvio(): void
     {
         $client = $this->createClient([
             $this->jsonResponse(200, ['codRespuesta' => '0', 'arcCdr' => 'UEsDBA==', 'indCdrGenerado' => '1']),
@@ -116,7 +122,7 @@ class CpeApiTest extends ApiTestCase
         $this->assertSame('Bearer my-token', $request->getHeaderLine('Authorization'));
     }
 
-    public function testConsultarEnvioDeserializesServerErrors()
+    public function testConsultarEnvioDeserializesServerErrors(): void
     {
         $client = $this->createClient([
             $this->jsonResponse(500, ['cod' => '500', 'msg' => 'Error interno', 'exc' => 'NullPointer']),
@@ -133,7 +139,7 @@ class CpeApiTest extends ApiTestCase
         }
     }
 
-    public function testConsultarEnvioAsync()
+    public function testConsultarEnvioAsync(): void
     {
         $client = $this->createClient([
             $this->jsonResponse(200, ['codRespuesta' => '98']),
@@ -142,10 +148,11 @@ class CpeApiTest extends ApiTestCase
 
         $result = $api->consultarEnvioAsync('ticket-1')->wait();
 
+        $this->assertInstanceOf(StatusResponse::class, $result);
         $this->assertSame('98', $result->getCodRespuesta());
     }
 
-    public function testConsultarEnvioAsyncWrapsConnectionErrors()
+    public function testConsultarEnvioAsyncWrapsConnectionErrors(): void
     {
         $client = $this->createClient([
             new ConnectException('Connection refused', new Request('GET', 'https://api-cpe.sunat.gob.pe')),
@@ -155,5 +162,74 @@ class CpeApiTest extends ApiTestCase
         $this->expectException(ApiException::class);
         $this->expectExceptionMessage('Connection refused');
         $api->consultarEnvioAsync('ticket-1')->wait();
+    }
+
+    public function testSendsDefaultHeaders(): void
+    {
+        $client = $this->createClient([
+            $this->jsonResponse(200, ['codRespuesta' => '0']),
+        ]);
+        $api = new CpeApi($client, $this->createConfig());
+
+        $api->consultarEnvio('ticket-1');
+
+        $request = $this->lastRequest();
+        $this->assertSame('application/json', $request->getHeaderLine('Accept'));
+        $this->assertSame('greenter/gre-api', $request->getHeaderLine('User-Agent'));
+    }
+
+    public function testInvalidJsonResponseThrowsApiException(): void
+    {
+        $client = $this->createClient([
+            new Response(200, [], '<html>Service Unavailable</html>'),
+        ]);
+        $api = new CpeApi($client, $this->createConfig());
+
+        try {
+            $api->consultarEnvio('ticket-1');
+            $this->fail('ApiException was not thrown.');
+        } catch (ApiException $e) {
+            $this->assertSame(200, $e->getCode());
+            $this->assertStringContainsString('Invalid JSON', $e->getMessage());
+            $this->assertSame('<html>Service Unavailable</html>', $e->getResponseBody());
+        }
+    }
+
+    public function testConnectionErrorThrowsApiException(): void
+    {
+        $previous = new ConnectException('Connection refused', new Request('GET', 'https://api-cpe.sunat.gob.pe'));
+        $api = new CpeApi($this->createClient([$previous]), $this->createConfig());
+
+        try {
+            $api->consultarEnvio('ticket-1');
+            $this->fail('ApiException was not thrown.');
+        } catch (ApiException $e) {
+            $this->assertSame($previous, $e->getPrevious());
+            $this->assertNull($e->getResponseBody());
+            $this->assertNull($e->getResponseHeaders());
+        }
+    }
+
+    public function testEnviarCpeRequiresFilename(): void
+    {
+        $api = new CpeApi($this->createClient([]), $this->createConfig());
+
+        $this->expectException(\InvalidArgumentException::class);
+        $api->enviarCpe('', $this->createDocument());
+    }
+
+    public function testHostTrailingSlashIsIgnored(): void
+    {
+        $client = $this->createClient([
+            $this->jsonResponse(200, ['codRespuesta' => '0']),
+        ]);
+        $api = new CpeApi($client, $this->createConfig()->setHost('https://api-cpe.sunat.gob.pe/v1/'));
+
+        $api->consultarEnvio('ticket-1');
+
+        $this->assertSame(
+            'https://api-cpe.sunat.gob.pe/v1/contribuyente/gem/comprobantes/envios/ticket-1',
+            (string) $this->lastRequest()->getUri()
+        );
     }
 }

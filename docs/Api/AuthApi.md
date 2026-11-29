@@ -9,7 +9,7 @@ Host por defecto: `https://api-seguridad.sunat.gob.pe/v1` (`Configuration::HOST_
 ## `getToken()`
 
 ```php
-getToken($grant_type, $scope, $client_id, $client_secret, $username, $password): \Greenter\Sunat\GRE\Model\ApiToken
+getToken(string $grantType, string $scope, string $clientId, string $clientSecret, string $username, string $password): \Greenter\Sunat\GRE\Model\ApiToken
 ```
 
 ### Ejemplo
@@ -39,10 +39,10 @@ try {
 
 | Nombre | Tipo | Descripción |
 | ------ | ---- | ----------- |
-| **grant_type** | **string** | Siempre `password`. |
+| **grantType** | **string** | Siempre `password`. |
 | **scope** | **string** | Siempre `https://api-cpe.sunat.gob.pe`. |
-| **client_id** | **string** | client_id generado en menú SOL. |
-| **client_secret** | **string** | client_secret generado en menú SOL. |
+| **clientId** | **string** | client_id generado en menú SOL. |
+| **clientSecret** | **string** | client_secret generado en menú SOL. |
 | **username** | **string** | `<Numero de RUC>` + `<Usuario SOL>`. |
 | **password** | **string** | Contraseña SOL. |
 
@@ -54,5 +54,7 @@ try {
 
 - **Content-Type**: `application/x-www-form-urlencoded`
 - **Accept**: `application/json`
+
+Un parámetro vacío lanza `InvalidArgumentException`.
 
 También disponible como `getTokenAsync()`, `getTokenWithHttpInfo()` y `getTokenAsyncWithHttpInfo()`.

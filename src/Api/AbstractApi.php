@@ -1,93 +1,44 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Greenter\Sunat\GRE\Api;
 
 use Greenter\Sunat\GRE\ApiException;
 use Greenter\Sunat\GRE\Configuration;
-use Greenter\Sunat\GRE\HeaderSelector;
-use Greenter\Sunat\GRE\ObjectSerializer;
+use Greenter\Sunat\GRE\Model\ModelInterface;
 use GuzzleHttp\Client;
 use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Exception\GuzzleException;
 use GuzzleHttp\Exception\RequestException;
 use GuzzleHttp\Promise\PromiseInterface;
+use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\RequestOptions;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 
 /**
- * Shared HTTP handling for the SUNAT GRE API clients.
+ * Envío de peticiones y manejo de respuestas comunes a los clientes de la API.
  */
 abstract class AbstractApi
 {
-    /**
-     * @var ClientInterface
-     */
-    protected $client;
+    protected ClientInterface $client;
 
-    /**
-     * @var Configuration
-     */
-    protected $config;
+    protected Configuration $config;
 
-    /**
-     * @var HeaderSelector
-     */
-    protected $headerSelector;
-
-    /**
-     * @var int Host index
-     */
-    protected $hostIndex;
-
-    /**
-     * @param ClientInterface|null $client
-     * @param Configuration|null   $config
-     * @param HeaderSelector|null  $selector
-     * @param int                  $hostIndex (Optional) host index to select the list of hosts
-     */
-    public function __construct(
-        ?ClientInterface $client = null,
-        ?Configuration $config = null,
-        ?HeaderSelector $selector = null,
-        $hostIndex = 0
-    ) {
-        $this->client = $client ?: new Client();
-        $this->config = $config ?: $this->createDefaultConfiguration();
-        $this->headerSelector = $selector ?: new HeaderSelector();
-        $this->hostIndex = $hostIndex;
-    }
-
-    /**
-     * Set the host index
-     *
-     * @param int $hostIndex Host index (required)
-     */
-    public function setHostIndex($hostIndex): void
+    public function __construct(?ClientInterface $client = null, ?Configuration $config = null)
     {
-        $this->hostIndex = $hostIndex;
+        $this->client = $client ?? new Client();
+        $this->config = $config ?? $this->createDefaultConfiguration();
     }
 
-    /**
-     * Get the host index
-     *
-     * @return int Host index
-     */
-    public function getHostIndex()
-    {
-        return $this->hostIndex;
-    }
-
-    /**
-     * @return Configuration
-     */
-    public function getConfig()
+    public function getConfig(): Configuration
     {
         return $this->config;
     }
 
     /**
-     * Configuration used when none is given to the constructor.
+     * Configuración usada cuando no se pasa una al constructor.
      */
     protected function createDefaultConfiguration(): Configuration
     {
@@ -95,38 +46,47 @@ abstract class AbstractApi
     }
 
     /**
-     * Build the request headers.
-     *
-     * @return array<string, string>
+     * @param array<string, string> $headers
      */
-    protected function buildHeaders(string $contentType, bool $withAccessToken): array
+    protected function createRequest(string $method, string $path, array $headers = [], string $body = '', bool $withAccessToken = true): RequestInterface
     {
-        $headers = $this->headerSelector->selectHeaders(['application/json'], $contentType, false);
+        $headers['Accept'] = 'application/json';
 
-        if ($withAccessToken && !empty($this->config->getAccessToken())) {
+        if ($withAccessToken && $this->config->getAccessToken() !== '') {
             $headers['Authorization'] = 'Bearer ' . $this->config->getAccessToken();
         }
 
-        if ($this->config->getUserAgent()) {
-            $headers = ['User-Agent' => $this->config->getUserAgent()] + $headers;
+        if ($this->config->getUserAgent() !== '') {
+            $headers['User-Agent'] = $this->config->getUserAgent();
         }
 
-        return $headers;
+        return new Request($method, $this->config->getHost() . $path, $headers, $body);
     }
 
     /**
-     * Send a request and deserialize the response.
+     * Codifica un modelo como cuerpo JSON.
+     */
+    protected function encodeJson(ModelInterface $model): string
+    {
+        return json_encode($model, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    }
+
+    /**
+     * Envía la petición y deserializa la respuesta.
      *
-     * @param string                $returnType Class of the success response
-     * @param array<int, string>    $errorTypes Map of HTTP status code to the class of the error response
+     * @template T of ModelInterface
      *
-     * @throws ApiException on non-2xx response or connection error
-     * @return array{0: mixed, 1: int, 2: string[][]} Deserialized response, HTTP status code and HTTP response headers
+     * @param class-string<T>                            $returnType Modelo de la respuesta exitosa
+     * @param array<int, class-string<ModelInterface>>   $errorTypes Modelo de la respuesta de error, por código HTTP
+     *
+     * @throws ApiException si la respuesta no es exitosa o falla la conexión
+     *
+     * @return array{0: T, 1: int, 2: array<string[]>} Respuesta, código HTTP y cabeceras HTTP
      */
     protected function sendRequest(RequestInterface $request, string $returnType, array $errorTypes = []): array
     {
         try {
-            $response = $this->client->send($request, $this->createHttpClientOption());
+            $response = $this->client->send($request, $this->createHttpClientOptions());
         } catch (GuzzleException $e) {
             throw $this->createApiException($e, $errorTypes);
         }
@@ -135,37 +95,45 @@ abstract class AbstractApi
     }
 
     /**
-     * Send a request asynchronously.
+     * Envía la petición de forma asíncrona.
      *
-     * @param string             $returnType Class of the success response
-     * @param array<int, string> $errorTypes Map of HTTP status code to the class of the error response
+     * @template T of ModelInterface
      *
-     * @return PromiseInterface Resolves to [deserialized response, HTTP status code, HTTP response headers]
-     *                          and rejects with an ApiException.
+     * @param class-string<T>                          $returnType Modelo de la respuesta exitosa
+     * @param array<int, class-string<ModelInterface>> $errorTypes Modelo de la respuesta de error, por código HTTP
+     *
+     * @return PromiseInterface Se resuelve con [respuesta, código HTTP, cabeceras HTTP]
+     *                          y se rechaza con ApiException.
      */
     protected function sendRequestAsync(RequestInterface $request, string $returnType, array $errorTypes = []): PromiseInterface
     {
         return $this->client
-            ->sendAsync($request, $this->createHttpClientOption())
+            ->sendAsync($request, $this->createHttpClientOptions())
             ->then(
-                function (ResponseInterface $response) use ($request, $returnType, $errorTypes) {
-                    return $this->handleResponse($request, $response, $returnType, $errorTypes);
-                },
+                fn (ResponseInterface $response) => $this->handleResponse($request, $response, $returnType, $errorTypes),
                 function ($reason) use ($errorTypes) {
                     if ($reason instanceof GuzzleException) {
                         throw $this->createApiException($reason, $errorTypes);
                     }
 
-                    throw $reason;
+                    if ($reason instanceof \Throwable) {
+                        throw $reason;
+                    }
+
+                    throw new \RuntimeException('The request was rejected: ' . get_debug_type($reason));
                 }
             );
     }
 
     /**
-     * @param array<int, string> $errorTypes
+     * @template T of ModelInterface
+     *
+     * @param class-string<T>                          $returnType
+     * @param array<int, class-string<ModelInterface>> $errorTypes
      *
      * @throws ApiException
-     * @return array{0: mixed, 1: int, 2: string[][]}
+     *
+     * @return array{0: T, 1: int, 2: array<string[]>}
      */
     private function handleResponse(RequestInterface $request, ResponseInterface $response, string $returnType, array $errorTypes): array
     {
@@ -173,19 +141,18 @@ abstract class AbstractApi
         $body = (string) $response->getBody();
 
         if ($statusCode < 200 || $statusCode > 299) {
-            $exception = new ApiException(
+            throw new ApiException(
                 sprintf('[%d] Error connecting to the API (%s)', $statusCode, (string) $request->getUri()),
                 $statusCode,
                 $response->getHeaders(),
-                $body
+                $body,
+                null,
+                $this->createErrorObject($statusCode, $body, $errorTypes)
             );
-            $this->setErrorObject($exception, $errorTypes);
-
-            throw $exception;
         }
 
-        $content = json_decode($body);
-        if (json_last_error() !== JSON_ERROR_NONE) {
+        $data = $this->decodeJson($body);
+        if ($data === null) {
             throw new ApiException(
                 sprintf('[%d] Invalid JSON response from the API (%s)', $statusCode, (string) $request->getUri()),
                 $statusCode,
@@ -194,69 +161,78 @@ abstract class AbstractApi
             );
         }
 
-        return [
-            ObjectSerializer::deserialize($content, $returnType, []),
-            $statusCode,
-            $response->getHeaders(),
-        ];
+        return [$returnType::fromArray($data), $statusCode, $response->getHeaders()];
     }
 
     /**
-     * @param array<int, string> $errorTypes
+     * @param array<int, class-string<ModelInterface>> $errorTypes
      */
     private function createApiException(GuzzleException $e, array $errorTypes): ApiException
     {
         $response = $e instanceof RequestException ? $e->getResponse() : null;
+        $code = (int) $e->getCode();
 
-        $exception = new ApiException(
-            "[{$e->getCode()}] {$e->getMessage()}",
-            (int) $e->getCode(),
-            $response ? $response->getHeaders() : null,
-            $response ? (string) $response->getBody() : null
+        if ($response === null) {
+            return new ApiException("[$code] {$e->getMessage()}", $code, null, null, $e);
+        }
+
+        $body = (string) $response->getBody();
+
+        return new ApiException(
+            "[$code] {$e->getMessage()}",
+            $code,
+            $response->getHeaders(),
+            $body,
+            $e,
+            $this->createErrorObject($response->getStatusCode(), $body, $errorTypes)
         );
-        $this->setErrorObject($exception, $errorTypes);
-
-        return $exception;
     }
 
     /**
-     * @param array<int, string> $errorTypes
+     * @param array<int, class-string<ModelInterface>> $errorTypes
      */
-    private function setErrorObject(ApiException $exception, array $errorTypes): void
+    private function createErrorObject(int $statusCode, string $body, array $errorTypes): ?ModelInterface
     {
-        $errorType = $errorTypes[$exception->getCode()] ?? null;
-        $body = $exception->getResponseBody();
-
-        if ($errorType === null || !is_string($body) || $body === '') {
-            return;
+        $errorType = $errorTypes[$statusCode] ?? null;
+        if ($errorType === null) {
+            return null;
         }
 
-        $content = json_decode($body);
-        if (!is_object($content)) {
-            return;
-        }
+        $data = $this->decodeJson($body);
 
-        $exception->setResponseObject(
-            ObjectSerializer::deserialize($content, $errorType, $exception->getResponseHeaders())
-        );
+        return $data !== null ? $errorType::fromArray($data) : null;
     }
 
     /**
-     * Create http client option
+     * @return array<mixed>|null El JSON decodificado, o null si no es un objeto JSON válido.
+     */
+    private function decodeJson(string $body): ?array
+    {
+        try {
+            $data = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException $e) {
+            return null;
+        }
+
+        return is_array($data) ? $data : null;
+    }
+
+    /**
+     * @throws \RuntimeException si no se puede abrir el archivo de depuración
      *
-     * @throws \RuntimeException on file opening failure
-     * @return array<string, mixed> of http client options
+     * @return array<string, mixed>
      */
-    protected function createHttpClientOption()
+    protected function createHttpClientOptions(): array
     {
-        $options = [];
-        if ($this->config->getDebug()) {
-            $options[RequestOptions::DEBUG] = fopen($this->config->getDebugFile(), 'a');
-            if (!$options[RequestOptions::DEBUG]) {
-                throw new \RuntimeException('Failed to open the debug file: ' . $this->config->getDebugFile());
-            }
+        if (!$this->config->getDebug()) {
+            return [];
         }
 
-        return $options;
+        $debugFile = fopen($this->config->getDebugFile(), 'a');
+        if ($debugFile === false) {
+            throw new \RuntimeException('Failed to open the debug file: ' . $this->config->getDebugFile());
+        }
+
+        return [RequestOptions::DEBUG => $debugFile];
     }
 }

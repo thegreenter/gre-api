@@ -1,46 +1,40 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Greenter\Sunat\GRE\Test\Api;
 
 use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
-use GuzzleHttp\Middleware;
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\RequestInterface;
 
 abstract class ApiTestCase extends TestCase
 {
-    /**
-     * @var array<int, array{request: RequestInterface}>
-     */
-    protected $history = [];
+    private ?MockHandler $mockHandler = null;
 
     /**
-     * @param array<int, mixed> $queue Responses or exceptions returned in order.
+     * @param array<int, mixed> $queue Respuestas o excepciones, en orden.
      */
     protected function createClient(array $queue): Client
     {
-        $this->history = [];
-        $stack = HandlerStack::create(new MockHandler($queue));
-        $stack->push(Middleware::history($this->history));
+        $this->mockHandler = new MockHandler($queue);
 
-        return new Client(['handler' => $stack]);
+        return new Client(['handler' => HandlerStack::create($this->mockHandler)]);
     }
 
-    /**
-     * @param mixed $body
-     */
-    protected function jsonResponse(int $status, $body): Response
+    protected function jsonResponse(int $status, mixed $body): Response
     {
-        return new Response($status, ['Content-Type' => 'application/json'], json_encode($body));
+        return new Response($status, ['Content-Type' => 'application/json'], (string) json_encode($body));
     }
 
     protected function lastRequest(): RequestInterface
     {
-        $this->assertNotEmpty($this->history, 'No request was sent.');
+        $request = $this->mockHandler?->getLastRequest();
+        $this->assertInstanceOf(RequestInterface::class, $request, 'No request was sent.');
 
-        return $this->history[count($this->history) - 1]['request'];
+        return $request;
     }
 }
