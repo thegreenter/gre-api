@@ -21,7 +21,7 @@ $cpeApi = new Greenter\Sunat\GRE\Api\CpeApi(new GuzzleHttp\Client(), $config);
 ## `enviarCpe()`
 
 ```php
-enviarCpe(string $filename, ?CpeDocument $cpe_document = null): \Greenter\Sunat\GRE\Model\CpeResponse
+enviarCpe(string $filename, CpeDocument $cpeDocument): \Greenter\Sunat\GRE\Model\CpeResponse
 ```
 
 ### Ejemplo
@@ -44,7 +44,7 @@ echo $result->getNumTicket();
 | Nombre | Tipo | Descripción |
 | ------ | ---- | ----------- |
 | **filename** | **string** | Nombre del archivo sin extensión: `{RUC}-{tipo}-{serie}-{numero}`. |
-| **cpe_document** | [**CpeDocument**](../Model/CpeDocument.md) | Archivo ZIP en base64 y su hash SHA-256. |
+| **cpeDocument** | [**CpeDocument**](../Model/CpeDocument.md) | Archivo ZIP en base64 y su hash SHA-256. |
 
 ### Respuesta
 
@@ -60,7 +60,7 @@ consultarEnvio(string $ticket): \Greenter\Sunat\GRE\Model\StatusResponse
 
 ```php
 $status = $cpeApi->consultarEnvio($ticket);
-echo $status->getCodRespuesta(); // 0: correcto, 98: en proceso, 99: con error
+echo $status->getCodRespuesta(); // StatusResponse::COD_OK, COD_EN_PROCESO o COD_ERROR
 ```
 
 ### Parámetros

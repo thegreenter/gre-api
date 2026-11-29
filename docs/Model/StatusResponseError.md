@@ -1,10 +1,13 @@
-# # StatusResponseError
+# StatusResponseError
 
-## Properties
+Error del proceso de un envío.
 
-Name | Type | Description | Notes
------------- | ------------- | ------------- | -------------
-**num_error** | **string** | Número de error encontrado para el envío realizado | [optional]
-**des_error** | **string** | Detalle del error encontrado para el envío realizado | [optional]
+| Getter / Setter | Tipo | Campo JSON | Descripción |
+| --------------- | ---- | ---------- | ----------- |
+| `getNumError()` / `setNumError()` | string | `numError` | Código del error. |
+| `getDesError()` / `setDesError()` | string | `desError` | Descripción del error. |
 
-[[Back to Model list]](../../README.md#models) [[Back to API list]](../../README.md#endpoints) [[Back to README]](../../README.md)
+Los getters devuelven `null` si el campo no viene en la respuesta. Todos los modelos implementan
+`fromArray(array $data)` y `jsonSerialize()`.
+
+[Volver al README](../../README.md)

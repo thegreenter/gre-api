@@ -1,9 +1,12 @@
-# # CpeDocument
+# CpeDocument
 
-## Properties
+Cuerpo del envío de un comprobante. Se pasa a `CpeApi::enviarCpe()`.
 
-Name | Type | Description | Notes
------------- | ------------- | ------------- | -------------
-**archivo** | [**\Greenter\Sunat\GRE\Model\CpeDocumentArchivo**](CpeDocumentArchivo.md) |  | [optional]
+| Getter / Setter | Tipo | Campo JSON | Descripción |
+| --------------- | ---- | ---------- | ----------- |
+| `getArchivo()` / `setArchivo()` | [CpeDocumentArchivo](CpeDocumentArchivo.md) | `archivo` | Archivo ZIP del comprobante. |
 
-[[Back to Model list]](../../README.md#models) [[Back to API list]](../../README.md#endpoints) [[Back to README]](../../README.md)
+Los getters devuelven `null` si el campo no viene en la respuesta. Todos los modelos implementan
+`fromArray(array $data)` y `jsonSerialize()`.
+
+[Volver al README](../../README.md)

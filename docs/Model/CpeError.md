@@ -1,10 +1,13 @@
-# # CpeError
+# CpeError
 
-## Properties
+Error de la API. Es el `getResponseObject()` de un `ApiException` con HTTP 500, y el detalle de cada error de [CpeErrorValidation](CpeErrorValidation.md).
 
-Name | Type | Description | Notes
------------- | ------------- | ------------- | -------------
-**cod** | **string** | Codigo de error encontrado | [optional]
-**msg** | **string** | Descripción de error encontrado | [optional]
+| Getter / Setter | Tipo | Campo JSON | Descripción |
+| --------------- | ---- | ---------- | ----------- |
+| `getCod()` / `setCod()` | string | `cod` | Código del error. |
+| `getMsg()` / `setMsg()` | string | `msg` | Descripción del error. |
 
-[[Back to Model list]](../../README.md#models) [[Back to API list]](../../README.md#endpoints) [[Back to README]](../../README.md)
+Los getters devuelven `null` si el campo no viene en la respuesta. Todos los modelos implementan
+`fromArray(array $data)` y `jsonSerialize()`.
+
+[Volver al README](../../README.md)
