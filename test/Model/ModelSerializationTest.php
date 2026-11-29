@@ -1,74 +1,109 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Greenter\Sunat\GRE\Test\Model;
 
 use Greenter\Sunat\GRE\Model\ApiToken;
 use Greenter\Sunat\GRE\Model\CpeDocument;
 use Greenter\Sunat\GRE\Model\CpeDocumentArchivo;
+use Greenter\Sunat\GRE\Model\CpeError;
+use Greenter\Sunat\GRE\Model\CpeErrorValidation;
 use Greenter\Sunat\GRE\Model\CpeResponse;
 use Greenter\Sunat\GRE\Model\StatusResponse;
-use Greenter\Sunat\GRE\ObjectSerializer;
 use PHPUnit\Framework\TestCase;
 
-/**
- * Pruebas offline de (de)serializacion de modelos.
- */
 class ModelSerializationTest extends TestCase
 {
-    public function testSerializeCpeDocument()
+    public function testSerializeCpeDocument(): void
     {
         $doc = (new CpeDocument())
             ->setArchivo((new CpeDocumentArchivo())
                 ->setNomArchivo('20000000001-09-T001-1.zip')
                 ->setArcGreZip('UEsDBA==')
-                ->setHashZip('abc123')
-            );
+                ->setHashZip('abc123'));
 
-        $json = json_decode(json_encode(ObjectSerializer::sanitizeForSerialization($doc)), true);
-
-        $this->assertSame([
-            'archivo' => [
-                'nomArchivo' => '20000000001-09-T001-1.zip',
-                'arcGreZip' => 'UEsDBA==',
-                'hashZip' => 'abc123',
-            ],
-        ], $json);
+        $this->assertSame(
+            '{"archivo":{"nomArchivo":"20000000001-09-T001-1.zip","arcGreZip":"UEsDBA==","hashZip":"abc123"}}',
+            json_encode($doc)
+        );
     }
 
-    public function testDeserializeApiToken()
+    public function testSerializeOmitsUnsetFields(): void
     {
-        $data = json_decode('{"access_token":"tok","token_type":"JWT","expires_in":3600}');
+        $archivo = (new CpeDocumentArchivo())->setNomArchivo('file.zip');
 
-        /** @var ApiToken $token */
-        $token = ObjectSerializer::deserialize($data, ApiToken::class);
+        $this->assertSame(['nomArchivo' => 'file.zip'], $archivo->jsonSerialize());
+    }
 
-        $this->assertInstanceOf(ApiToken::class, $token);
+    public function testCpeDocumentRoundTrip(): void
+    {
+        $data = ['archivo' => ['nomArchivo' => 'file.zip', 'arcGreZip' => 'UEsDBA==', 'hashZip' => 'abc']];
+
+        $this->assertSame($data, json_decode((string) json_encode(CpeDocument::fromArray($data)), true));
+    }
+
+    public function testApiTokenFromArray(): void
+    {
+        $token = ApiToken::fromArray(['access_token' => 'tok', 'token_type' => 'JWT', 'expires_in' => '3600']);
+
         $this->assertSame('tok', $token->getAccessToken());
         $this->assertSame('JWT', $token->getTokenType());
         $this->assertSame(3600, $token->getExpiresIn());
     }
 
-    public function testDeserializeCpeResponse()
+    public function testCpeResponseFromArray(): void
     {
-        $data = json_decode('{"numTicket":"abc-123","fecRecepcion":"2026-01-15T10:20:30Z"}');
-
-        /** @var CpeResponse $response */
-        $response = ObjectSerializer::deserialize($data, CpeResponse::class);
+        $response = CpeResponse::fromArray(['numTicket' => 'abc-123', 'fecRecepcion' => '2026-01-15T10:20:30.123-05:00']);
 
         $this->assertSame('abc-123', $response->getNumTicket());
-        $this->assertInstanceOf(\DateTime::class, $response->getFecRecepcion());
-        $this->assertSame('2026-01-15', $response->getFecRecepcion()->format('Y-m-d'));
+        $this->assertNotNull($response->getFecRecepcion());
+        $this->assertSame('2026-01-15T10:20:30-05:00', $response->getFecRecepcion()->format(\DATE_ATOM));
     }
 
-    public function testDeserializeStatusResponse()
+    public function testInvalidDateIsIgnored(): void
     {
-        $data = json_decode('{"codRespuesta":"0","arcCdr":"UEsDBA==","indCdrGenerado":"1"}');
+        $this->assertNull(CpeResponse::fromArray(['fecRecepcion' => 'not a date'])->getFecRecepcion());
+    }
 
-        /** @var StatusResponse $status */
-        $status = ObjectSerializer::deserialize($data, StatusResponse::class);
+    public function testStatusResponseFromArray(): void
+    {
+        $status = StatusResponse::fromArray([
+            'codRespuesta' => 99,
+            'error' => ['numError' => '2223', 'desError' => 'El documento ya fue informado'],
+            'arcCdr' => 'UEsDBA==',
+            'indCdrGenerado' => '1',
+        ]);
 
-        $this->assertSame('0', $status->getCodRespuesta());
+        $this->assertSame(StatusResponse::COD_ERROR, $status->getCodRespuesta());
+        $this->assertNotNull($status->getError());
+        $this->assertSame('2223', $status->getError()->getNumError());
+        $this->assertSame('El documento ya fue informado', $status->getError()->getDesError());
         $this->assertSame('UEsDBA==', $status->getArcCdr());
+        $this->assertSame('1', $status->getIndCdrGenerado());
+    }
+
+    public function testStatusResponseWithoutError(): void
+    {
+        $status = StatusResponse::fromArray(['codRespuesta' => '0']);
+
+        $this->assertSame(StatusResponse::COD_OK, $status->getCodRespuesta());
         $this->assertNull($status->getError());
+        $this->assertNull($status->getArcCdr());
+    }
+
+    public function testCpeErrorValidationFromArray(): void
+    {
+        $error = CpeErrorValidation::fromArray([
+            'cod' => '422',
+            'msg' => 'Unprocessable Entity',
+            'errors' => [['cod' => '1001', 'msg' => 'Archivo invalido'], 'ignored'],
+        ]);
+
+        $this->assertSame('Unprocessable Entity', $error->getMsg());
+        $this->assertNotNull($error->getErrors());
+        $this->assertCount(1, $error->getErrors());
+        $this->assertInstanceOf(CpeError::class, $error->getErrors()[0]);
+        $this->assertSame('Archivo invalido', $error->getErrors()[0]->getMsg());
     }
 }

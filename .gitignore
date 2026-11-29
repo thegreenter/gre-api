@@ -17,3 +17,5 @@ composer.lock
 
 # PHPStorm project
 .idea/
+# PHPUnit 10+ cache
+.phpunit.cache/

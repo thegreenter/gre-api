@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Greenter\Sunat\GRE\Api;
 
 use Greenter\Sunat\GRE\ApiException;
@@ -9,27 +11,16 @@ use Greenter\Sunat\GRE\Model\CpeError;
 use Greenter\Sunat\GRE\Model\CpeErrorValidation;
 use Greenter\Sunat\GRE\Model\CpeResponse;
 use Greenter\Sunat\GRE\Model\StatusResponse;
-use Greenter\Sunat\GRE\ObjectSerializer;
 use GuzzleHttp\Promise\PromiseInterface;
-use GuzzleHttp\Psr7\Request;
+use Psr\Http\Message\RequestInterface;
 
 /**
- * Envio y consulta de comprobantes (GRE).
+ * Envío y consulta de comprobantes (GRE).
  */
 class CpeApi extends AbstractApi implements CpeApiInterface
 {
-    /** @var array<string, string[]> */
-    public const contentTypes = [
-        'consultarEnvio' => [
-            'application/json',
-        ],
-        'enviarCpe' => [
-            'application/json',
-        ],
-    ];
-
     /**
-     * Error responses documented by SUNAT, by HTTP status code.
+     * Respuestas de error documentadas por SUNAT, por código HTTP.
      */
     private const ERROR_TYPES = [
         422 => CpeErrorValidation::class,
@@ -41,201 +32,122 @@ class CpeApi extends AbstractApi implements CpeApiInterface
         return (new Configuration())->setHost(Configuration::HOST_CPE);
     }
 
-    /**
-     * Permite realizar la consulta del envío realizado
-     *
-     * @param  string $ticket Número de ticket (UUID) generado por el envío realizado (required)
-     *
-     * @throws ApiException on non-2xx response
-     * @throws \InvalidArgumentException
-     * @return StatusResponse
-     */
-    public function consultarEnvio(string $ticket): StatusResponse
+    public function enviarCpe(string $filename, CpeDocument $cpeDocument): CpeResponse
     {
-        list($response) = $this->consultarEnvioWithHttpInfo($ticket);
-        return $response;
+        return $this->enviarCpeWithHttpInfo($filename, $cpeDocument)[0];
     }
 
     /**
-     * Permite realizar la consulta del envío realizado
+     * Igual que enviarCpe(), devolviendo también el código y las cabeceras HTTP.
      *
-     * @param  string $num_ticket Número de ticket (UUID) generado por el envío realizado (required)
-     * @param  string $contentType The value for the Content-Type header
+     * @throws ApiException
+     * @throws \InvalidArgumentException si falta un parámetro
      *
-     * @throws ApiException on non-2xx response
-     * @throws \InvalidArgumentException
-     * @return array{0: StatusResponse, 1: int, 2: string[][]} Response, HTTP status code and HTTP response headers
+     * @return array{0: CpeResponse, 1: int, 2: array<string[]>}
      */
-    public function consultarEnvioWithHttpInfo(string $num_ticket, string $contentType = self::contentTypes['consultarEnvio'][0])
+    public function enviarCpeWithHttpInfo(string $filename, CpeDocument $cpeDocument): array
     {
-        $request = $this->consultarEnvioRequest($num_ticket, $contentType);
-
-        return $this->sendRequest($request, StatusResponse::class, self::ERROR_TYPES);
+        return $this->sendRequest($this->enviarCpeRequest($filename, $cpeDocument), CpeResponse::class, self::ERROR_TYPES);
     }
 
     /**
-     * Permite realizar la consulta del envío realizado (async)
+     * Versión asíncrona de enviarCpe().
      *
-     * @param  string $num_ticket Número de ticket (UUID) generado por el envío realizado (required)
-     * @param  string $contentType The value for the Content-Type header
+     * @throws \InvalidArgumentException si falta un parámetro
      *
-     * @throws \InvalidArgumentException
-     * @return PromiseInterface Resolves to StatusResponse
+     * @return PromiseInterface Se resuelve con CpeResponse y se rechaza con ApiException
      */
-    public function consultarEnvioAsync(string $num_ticket, string $contentType = self::contentTypes['consultarEnvio'][0])
+    public function enviarCpeAsync(string $filename, CpeDocument $cpeDocument): PromiseInterface
     {
-        return $this->consultarEnvioAsyncWithHttpInfo($num_ticket, $contentType)
-            ->then(
-                function ($response) {
-                    return $response[0];
-                }
-            );
+        return $this->enviarCpeAsyncWithHttpInfo($filename, $cpeDocument)
+            ->then(fn (array $response) => $response[0]);
     }
 
     /**
-     * Permite realizar la consulta del envío realizado (async)
+     * Versión asíncrona de enviarCpeWithHttpInfo().
      *
-     * @param  string $num_ticket Número de ticket (UUID) generado por el envío realizado (required)
-     * @param  string $contentType The value for the Content-Type header
+     * @throws \InvalidArgumentException si falta un parámetro
      *
-     * @throws \InvalidArgumentException
-     * @return PromiseInterface Resolves to [StatusResponse, HTTP status code, HTTP response headers]
+     * @return PromiseInterface Se resuelve con [CpeResponse, código HTTP, cabeceras HTTP]
      */
-    public function consultarEnvioAsyncWithHttpInfo(string $num_ticket, string $contentType = self::contentTypes['consultarEnvio'][0])
+    public function enviarCpeAsyncWithHttpInfo(string $filename, CpeDocument $cpeDocument): PromiseInterface
     {
-        $request = $this->consultarEnvioRequest($num_ticket, $contentType);
-
-        return $this->sendRequestAsync($request, StatusResponse::class, self::ERROR_TYPES);
+        return $this->sendRequestAsync($this->enviarCpeRequest($filename, $cpeDocument), CpeResponse::class, self::ERROR_TYPES);
     }
 
     /**
-     * Create request for operation 'consultarEnvio'
+     * Crea la petición para enviar un comprobante.
      *
-     * @param  string $num_ticket Número de ticket (UUID) generado por el envío realizado (required)
-     * @param  string $contentType The value for the Content-Type header
-     *
-     * @throws \InvalidArgumentException
-     * @return Request
+     * @throws \InvalidArgumentException si falta un parámetro
      */
-    public function consultarEnvioRequest(string $num_ticket, string $contentType = self::contentTypes['consultarEnvio'][0])
-    {
-        if ($num_ticket === '') {
-            throw new \InvalidArgumentException(
-                'Missing the required parameter $num_ticket when calling consultarEnvio'
-            );
-        }
-
-        $resourcePath = '/contribuyente/gem/comprobantes/envios/' . ObjectSerializer::toPathValue($num_ticket);
-
-        return new Request(
-            'GET',
-            $this->config->getHost() . $resourcePath,
-            $this->buildHeaders($contentType, true)
-        );
-    }
-
-    /**
-     * Permite realizar el envio del comprobante
-     *
-     * @param  string $filename Nombre del archivo sin extension (required)
-     * @param  CpeDocument|null $cpe_document cpe_document (optional)
-     *
-     * @throws ApiException on non-2xx response
-     * @throws \InvalidArgumentException
-     * @return CpeResponse
-     */
-    public function enviarCpe(string $filename, ?CpeDocument $cpe_document = null): CpeResponse
-    {
-        list($response) = $this->enviarCpeWithHttpInfo($filename, $cpe_document);
-        return $response;
-    }
-
-    /**
-     * Permite realizar el envio del comprobante
-     *
-     * @param  string $filename Nombre del archivo sin extension (required)
-     * @param  CpeDocument|null $cpe_document (optional)
-     * @param  string $contentType The value for the Content-Type header
-     *
-     * @throws ApiException on non-2xx response
-     * @throws \InvalidArgumentException
-     * @return array{0: CpeResponse, 1: int, 2: string[][]} Response, HTTP status code and HTTP response headers
-     */
-    public function enviarCpeWithHttpInfo(string $filename, ?CpeDocument $cpe_document = null, string $contentType = self::contentTypes['enviarCpe'][0])
-    {
-        $request = $this->enviarCpeRequest($filename, $cpe_document, $contentType);
-
-        return $this->sendRequest($request, CpeResponse::class, self::ERROR_TYPES);
-    }
-
-    /**
-     * Permite realizar el envio del comprobante (async)
-     *
-     * @param  string $filename Nombre del archivo sin extension (required)
-     * @param  CpeDocument|null $cpe_document (optional)
-     * @param  string $contentType The value for the Content-Type header
-     *
-     * @throws \InvalidArgumentException
-     * @return PromiseInterface Resolves to CpeResponse
-     */
-    public function enviarCpeAsync(string $filename, ?CpeDocument $cpe_document = null, string $contentType = self::contentTypes['enviarCpe'][0])
-    {
-        return $this->enviarCpeAsyncWithHttpInfo($filename, $cpe_document, $contentType)
-            ->then(
-                function ($response) {
-                    return $response[0];
-                }
-            );
-    }
-
-    /**
-     * Permite realizar el envio del comprobante (async)
-     *
-     * @param  string $filename Nombre del archivo sin extension (required)
-     * @param  CpeDocument|null $cpe_document (optional)
-     * @param  string $contentType The value for the Content-Type header
-     *
-     * @throws \InvalidArgumentException
-     * @return PromiseInterface Resolves to [CpeResponse, HTTP status code, HTTP response headers]
-     */
-    public function enviarCpeAsyncWithHttpInfo(string $filename, ?CpeDocument $cpe_document = null, string $contentType = self::contentTypes['enviarCpe'][0])
-    {
-        $request = $this->enviarCpeRequest($filename, $cpe_document, $contentType);
-
-        return $this->sendRequestAsync($request, CpeResponse::class, self::ERROR_TYPES);
-    }
-
-    /**
-     * Create request for operation 'enviarCpe'
-     *
-     * @param  string $filename Nombre del archivo sin extension (required)
-     * @param  CpeDocument|null $cpe_document (optional)
-     * @param  string $contentType The value for the Content-Type header
-     *
-     * @throws \InvalidArgumentException
-     * @return Request
-     */
-    public function enviarCpeRequest(string $filename, ?CpeDocument $cpe_document = null, string $contentType = self::contentTypes['enviarCpe'][0])
+    public function enviarCpeRequest(string $filename, CpeDocument $cpeDocument): RequestInterface
     {
         if ($filename === '') {
-            throw new \InvalidArgumentException(
-                'Missing the required parameter $filename when calling enviarCpe'
-            );
+            throw new \InvalidArgumentException('Missing the required parameter filename when calling enviarCpe');
         }
 
-        $resourcePath = '/contribuyente/gem/comprobantes/' . ObjectSerializer::toPathValue($filename);
-        $headers = $this->buildHeaders($contentType, true);
-
-        $httpBody = '';
-        if ($cpe_document !== null) {
-            $httpBody = \GuzzleHttp\Utils::jsonEncode(ObjectSerializer::sanitizeForSerialization($cpe_document));
-        }
-
-        return new Request(
+        return $this->createRequest(
             'POST',
-            $this->config->getHost() . $resourcePath,
-            $headers,
-            $httpBody
+            '/contribuyente/gem/comprobantes/' . rawurlencode($filename),
+            ['Content-Type' => 'application/json'],
+            $this->encodeJson($cpeDocument)
         );
+    }
+
+    public function consultarEnvio(string $ticket): StatusResponse
+    {
+        return $this->consultarEnvioWithHttpInfo($ticket)[0];
+    }
+
+    /**
+     * Igual que consultarEnvio(), devolviendo también el código y las cabeceras HTTP.
+     *
+     * @throws ApiException
+     * @throws \InvalidArgumentException si falta un parámetro
+     *
+     * @return array{0: StatusResponse, 1: int, 2: array<string[]>}
+     */
+    public function consultarEnvioWithHttpInfo(string $ticket): array
+    {
+        return $this->sendRequest($this->consultarEnvioRequest($ticket), StatusResponse::class, self::ERROR_TYPES);
+    }
+
+    /**
+     * Versión asíncrona de consultarEnvio().
+     *
+     * @throws \InvalidArgumentException si falta un parámetro
+     *
+     * @return PromiseInterface Se resuelve con StatusResponse y se rechaza con ApiException
+     */
+    public function consultarEnvioAsync(string $ticket): PromiseInterface
+    {
+        return $this->consultarEnvioAsyncWithHttpInfo($ticket)
+            ->then(fn (array $response) => $response[0]);
+    }
+
+    /**
+     * Versión asíncrona de consultarEnvioWithHttpInfo().
+     *
+     * @throws \InvalidArgumentException si falta un parámetro
+     *
+     * @return PromiseInterface Se resuelve con [StatusResponse, código HTTP, cabeceras HTTP]
+     */
+    public function consultarEnvioAsyncWithHttpInfo(string $ticket): PromiseInterface
+    {
+        return $this->sendRequestAsync($this->consultarEnvioRequest($ticket), StatusResponse::class, self::ERROR_TYPES);
+    }
+
+    /**
+     * Crea la petición para consultar un envío.
+     *
+     * @throws \InvalidArgumentException si falta un parámetro
+     */
+    public function consultarEnvioRequest(string $ticket): RequestInterface
+    {
+        if ($ticket === '') {
+            throw new \InvalidArgumentException('Missing the required parameter ticket when calling consultarEnvio');
+        }
+
+        return $this->createRequest('GET', '/contribuyente/gem/comprobantes/envios/' . rawurlencode($ticket));
     }
 }
