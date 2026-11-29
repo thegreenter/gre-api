@@ -1,76 +1,58 @@
-# Greenter\Sunat\GRE\AuthApi
+# Greenter\Sunat\GRE\Api\AuthApi
 
-All URIs are relative to https://api-seguridad.sunat.gob.pe/v1, except if the operation defines another base path.
+Host por defecto: `https://api-seguridad.sunat.gob.pe/v1` (`Configuration::HOST_SEGURIDAD`).
 
-| Method | HTTP request | Description |
-| ------------- | ------------- | ------------- |
-| [**getToken()**](AuthApi.md#getToken) | **POST** /clientessol/{client_id}/oauth2/token/ | Generar un nuevo token |
-
+| Método | Petición HTTP | Descripción |
+| ------ | ------------- | ----------- |
+| [**getToken()**](#gettoken) | **POST** /clientessol/{client_id}/oauth2/token/ | Generar un nuevo token |
 
 ## `getToken()`
 
 ```php
-getToken($client_id, $grant_type, $scope, $client_id2, $client_secret, $username, $password): \Greenter\Sunat\GRE\Model\ApiToken
+getToken($grant_type, $scope, $client_id, $client_secret, $username, $password): \Greenter\Sunat\GRE\Model\ApiToken
 ```
 
-Generar un nuevo token
-
-
-
-### Example
+### Ejemplo
 
 ```php
 <?php
-require_once(__DIR__ . '/vendor/autoload.php');
+require_once __DIR__ . '/vendor/autoload.php';
 
-
-
-$apiInstance = new Greenter\Sunat\GRE\Api\AuthApi(
-    // If you want use custom http client, pass your client which implements `GuzzleHttp\ClientInterface`.
-    // This is optional, `GuzzleHttp\Client` will be used as default.
-    new GuzzleHttp\Client()
-);
-$client_id = 'client_id_example'; // string | El client_id generado en menú sol
-$grant_type = 'password'; // string
-$scope = 'https://api-cpe.sunat.gob.pe'; // string
-$client_id2 = 'client_id_example'; // string | client_id generado en menú sol
-$client_secret = 'client_secret_example'; // string | client_secret generado en menú sol
-$username = 'username_example'; // string | <Numero de RUC> + <Usuario SOL>
-$password = 'password_example'; // string | Contrasena SOL
+$authApi = new Greenter\Sunat\GRE\Api\AuthApi(new GuzzleHttp\Client());
 
 try {
-    $result = $apiInstance->getToken($client_id, $grant_type, $scope, $client_id2, $client_secret, $username, $password);
-    print_r($result);
-} catch (Exception $e) {
-    echo 'Exception when calling AuthApi->getToken: ', $e->getMessage(), PHP_EOL;
+    $token = $authApi->getToken(
+        'password',
+        'https://api-cpe.sunat.gob.pe',
+        'client_id',
+        'client_secret',
+        '20000000001MODDATOS',
+        'moddatos'
+    );
+    echo $token->getAccessToken();
+} catch (Greenter\Sunat\GRE\ApiException $e) {
+    echo 'Error al obtener el token: ', $e->getMessage(), PHP_EOL;
 }
 ```
 
-### Parameters
+### Parámetros
 
-| Name | Type | Description  | Notes |
-| ------------- | ------------- | ------------- | ------------- |
-| **client_id** | **string**| El client_id generado en menú sol | |
-| **grant_type** | **string**|  | [default to &#39;password&#39;] |
-| **scope** | **string**|  | [default to &#39;https://api-cpe.sunat.gob.pe&#39;] |
-| **client_id2** | **string**| client_id generado en menú sol | |
-| **client_secret** | **string**| client_secret generado en menú sol | |
-| **username** | **string**| &lt;Numero de RUC&gt; + &lt;Usuario SOL&gt; | |
-| **password** | **string**| Contrasena SOL | |
+| Nombre | Tipo | Descripción |
+| ------ | ---- | ----------- |
+| **grant_type** | **string** | Siempre `password`. |
+| **scope** | **string** | Siempre `https://api-cpe.sunat.gob.pe`. |
+| **client_id** | **string** | client_id generado en menú SOL. |
+| **client_secret** | **string** | client_secret generado en menú SOL. |
+| **username** | **string** | `<Numero de RUC>` + `<Usuario SOL>`. |
+| **password** | **string** | Contraseña SOL. |
 
-### Return type
+### Respuesta
 
-[**\Greenter\Sunat\GRE\Model\ApiToken**](../Model/ApiToken.md)
+[**ApiToken**](../Model/ApiToken.md)
 
-### Authorization
-
-No authorization required
-
-### HTTP request headers
+### Cabeceras HTTP
 
 - **Content-Type**: `application/x-www-form-urlencoded`
 - **Accept**: `application/json`
 
-[[Back to top]](#) [[Back to API list]](../../README.md#endpoints)
-[[Back to Model list]](../../README.md#models)
-[[Back to README]](../../README.md)
+También disponible como `getTokenAsync()`, `getTokenWithHttpInfo()` y `getTokenAsyncWithHttpInfo()`.
