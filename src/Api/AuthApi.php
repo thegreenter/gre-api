@@ -43,8 +43,9 @@ class AuthApi extends AbstractApi implements AuthApiInterface
      */
     public function getTokenAsync(string $grantType, string $scope, string $clientId, string $clientSecret, string $username, string $password): PromiseInterface
     {
-        return $this->getTokenAsyncWithHttpInfo($grantType, $scope, $clientId, $clientSecret, $username, $password)
-            ->then(fn (array $response) => $response[0]);
+        $request = $this->getTokenRequest($grantType, $scope, $clientId, $clientSecret, $username, $password);
+
+        return $this->sendRequestAsyncModel($request, ApiToken::class);
     }
 
     /**

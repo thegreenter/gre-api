@@ -8,6 +8,7 @@ Cliente PHP para la nueva plataforma de Guías de Remisión Electrónica (GRE) d
 
 - PHP 8.1 o posterior.
 - Extensión `json` (se recomienda `curl`).
+- [Guzzle](https://docs.guzzlephp.org) 7.5 o 8.
 
 > ¿Vienes de la versión 1.x? Revisa la [guía de migración](UPGRADE-2.0.md).
 

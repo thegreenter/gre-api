@@ -13,6 +13,7 @@ use Greenter\Sunat\GRE\Model\CpeErrorValidation;
 use Greenter\Sunat\GRE\Model\CpeError;
 use Greenter\Sunat\GRE\Model\StatusResponse;
 use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Exception\RequestException;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
 
@@ -161,6 +162,37 @@ class CpeApiTest extends ApiTestCase
 
         $this->expectException(ApiException::class);
         $this->expectExceptionMessage('Connection refused');
+        $api->consultarEnvioAsync('ticket-1')->wait();
+    }
+
+    public function testWrapsRequestErrorsWithoutResponse(): void
+    {
+        $client = $this->createClient([
+            new RequestException('Unable to read the body', new Request('GET', 'https://api-cpe.sunat.gob.pe')),
+        ]);
+        $api = new CpeApi($client, $this->createConfig());
+
+        try {
+            $api->consultarEnvio('ticket-1');
+            $this->fail('ApiException was not thrown.');
+        } catch (ApiException $e) {
+            $this->assertStringContainsString('Unable to read the body', $e->getMessage());
+            $this->assertInstanceOf(RequestException::class, $e->getPrevious());
+            $this->assertNull($e->getResponseHeaders());
+            $this->assertNull($e->getResponseBody());
+            $this->assertNull($e->getResponseObject());
+        }
+    }
+
+    public function testConsultarEnvioAsyncWrapsRequestErrorsWithoutResponse(): void
+    {
+        $client = $this->createClient([
+            new RequestException('Unable to read the body', new Request('GET', 'https://api-cpe.sunat.gob.pe')),
+        ]);
+        $api = new CpeApi($client, $this->createConfig());
+
+        $this->expectException(ApiException::class);
+        $this->expectExceptionMessage('Unable to read the body');
         $api->consultarEnvioAsync('ticket-1')->wait();
     }
 
