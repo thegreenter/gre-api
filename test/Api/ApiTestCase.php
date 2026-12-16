@@ -10,13 +10,14 @@ use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\RequestInterface;
+use Psr\Http\Message\ResponseInterface;
 
 abstract class ApiTestCase extends TestCase
 {
     private ?MockHandler $mockHandler = null;
 
     /**
-     * @param array<int, mixed> $queue Respuestas o excepciones, en orden.
+     * @param array<int, ResponseInterface|\Throwable> $queue Respuestas o excepciones, en orden.
      */
     protected function createClient(array $queue): Client
     {

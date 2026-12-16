@@ -59,8 +59,7 @@ class CpeApi extends AbstractApi implements CpeApiInterface
      */
     public function enviarCpeAsync(string $filename, CpeDocument $cpeDocument): PromiseInterface
     {
-        return $this->enviarCpeAsyncWithHttpInfo($filename, $cpeDocument)
-            ->then(fn (array $response) => $response[0]);
+        return $this->sendRequestAsyncModel($this->enviarCpeRequest($filename, $cpeDocument), CpeResponse::class, self::ERROR_TYPES);
     }
 
     /**
@@ -121,8 +120,7 @@ class CpeApi extends AbstractApi implements CpeApiInterface
      */
     public function consultarEnvioAsync(string $ticket): PromiseInterface
     {
-        return $this->consultarEnvioAsyncWithHttpInfo($ticket)
-            ->then(fn (array $response) => $response[0]);
+        return $this->sendRequestAsyncModel($this->consultarEnvioRequest($ticket), StatusResponse::class, self::ERROR_TYPES);
     }
 
     /**

@@ -107,10 +107,42 @@ abstract class AbstractApi
      */
     protected function sendRequestAsync(RequestInterface $request, string $returnType, array $errorTypes = []): PromiseInterface
     {
+        return $this->sendAsync(
+            $request,
+            fn (ResponseInterface $response) => $this->handleResponse($request, $response, $returnType, $errorTypes),
+            $errorTypes
+        );
+    }
+
+    /**
+     * Envía la petición de forma asíncrona, resolviendo solo con el modelo de la respuesta.
+     *
+     * @template T of ModelInterface
+     *
+     * @param class-string<T>                          $returnType Modelo de la respuesta exitosa
+     * @param array<int, class-string<ModelInterface>> $errorTypes Modelo de la respuesta de error, por código HTTP
+     *
+     * @return PromiseInterface Se resuelve con la respuesta y se rechaza con ApiException.
+     */
+    protected function sendRequestAsyncModel(RequestInterface $request, string $returnType, array $errorTypes = []): PromiseInterface
+    {
+        return $this->sendAsync(
+            $request,
+            fn (ResponseInterface $response) => $this->handleResponse($request, $response, $returnType, $errorTypes)[0],
+            $errorTypes
+        );
+    }
+
+    /**
+     * @param callable(ResponseInterface): mixed       $onFulfilled
+     * @param array<int, class-string<ModelInterface>> $errorTypes
+     */
+    private function sendAsync(RequestInterface $request, callable $onFulfilled, array $errorTypes): PromiseInterface
+    {
         return $this->client
             ->sendAsync($request, $this->createHttpClientOptions())
             ->then(
-                fn (ResponseInterface $response) => $this->handleResponse($request, $response, $returnType, $errorTypes),
+                $onFulfilled,
                 function ($reason) use ($errorTypes) {
                     if ($reason instanceof GuzzleException) {
                         throw $this->createApiException($reason, $errorTypes);
@@ -169,7 +201,7 @@ abstract class AbstractApi
      */
     private function createApiException(GuzzleException $e, array $errorTypes): ApiException
     {
-        $response = $e instanceof RequestException ? $e->getResponse() : null;
+        $response = $this->getExceptionResponse($e);
         $code = (int) $e->getCode();
 
         if ($response === null) {
@@ -186,6 +218,24 @@ abstract class AbstractApi
             $e,
             $this->createErrorObject($response->getStatusCode(), $body, $errorTypes)
         );
+    }
+
+    /**
+     * Respuesta HTTP asociada a la excepción, si la hay.
+     *
+     * Guzzle 7 la expone en RequestException; Guzzle 8 solo en ResponseException (que extiende
+     * RequestException), por eso se comprueba que el método exista.
+     */
+    private function getExceptionResponse(GuzzleException $e): ?ResponseInterface
+    {
+        $getResponse = [$e, 'getResponse'];
+        if (!$e instanceof RequestException || !is_callable($getResponse)) {
+            return null;
+        }
+
+        $response = $getResponse();
+
+        return $response instanceof ResponseInterface ? $response : null;
     }
 
     /**
@@ -220,7 +270,7 @@ abstract class AbstractApi
     /**
      * @throws \RuntimeException si no se puede abrir el archivo de depuración
      *
-     * @return array<string, mixed>
+     * @return array{debug?: resource}
      */
     protected function createHttpClientOptions(): array
     {

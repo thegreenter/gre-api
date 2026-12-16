@@ -6,7 +6,7 @@ operaciones, getters y setters se mantienen; lo que cambia es lo siguiente.
 ## Requisitos
 
 - **PHP 8.1** o posterior (antes 7.4).
-- `guzzlehttp/guzzle` ^7.5 y `guzzlehttp/psr7` ^2.4.5.
+- `guzzlehttp/guzzle` ^7.5 o ^8.0, y `guzzlehttp/psr7` ^2.4.5 o ^3.0.
 
 ## Clientes (`AuthApi`, `CpeApi`)
 
